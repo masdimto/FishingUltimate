@@ -14,13 +14,13 @@ namespace EnhancedFishingPlugin
     {
         public override string Name => "EnhancedFishing";
         public override string Author => "CustomSkyblock";
-        public override Version Version => new Version(1, 9, 0);
+        public override Version Version => new Version(2, 1, 0);
         public override string Description => "Ultimate Skyblock Fishing Progression + Auto Town NPCs";
 
         private static readonly Random Rand = new Random();
         private int npcCheckTimer = 0;
+        private bool poolsBuilt = false;
 
-        // Blacklist, Tracking Item & Kategori Loot
         private readonly HashSet<int> GlobalBannedItems = new HashSet<int>();
         private readonly HashSet<int> HardmodeItems = new HashSet<int>();
         private readonly HashSet<int> processedItemIndices = new HashSet<int>();
@@ -128,7 +128,9 @@ namespace EnhancedFishingPlugin
             ItemID.Bone, ItemID.GoldenKey, ItemID.GoldChest, ItemID.Muramasa, ItemID.CobaltShield,
             ItemID.AquaScepter, ItemID.BlueMoon, ItemID.MagicMissile, ItemID.Valor, ItemID.Handgun,
             ItemID.ShadowKey, ItemID.Nazar, ItemID.TallyCounter, ItemID.BoneWand, ItemID.WaterBolt,
-            ItemID.AlchemyTable, ItemID.BewitchingTable, ItemID.DungeonFishingCrate, ItemID.DungeonFishingCrateHard
+            ItemID.AlchemyTable, ItemID.BewitchingTable, ItemID.DungeonFishingCrate, ItemID.DungeonFishingCrateHard,
+            ItemID.BlueDungeonLamp, ItemID.GreenDungeonLamp, ItemID.PinkDungeonLamp,
+            ItemID.BlueDungeonCandle, ItemID.GreenDungeonCandle, ItemID.PinkDungeonCandle
         };
 
         private readonly List<int> DungeonPostPlanteraLoot = new List<int>
@@ -142,8 +144,6 @@ namespace EnhancedFishingPlugin
         private readonly List<int> SurfaceGeneralPool = new List<int>();
 
         public EnhancedFishing(Main game) : base(game) { }
-
-        private bool poolsBuilt = false;
 
         public override void Initialize()
         {
@@ -173,7 +173,6 @@ namespace EnhancedFishingPlugin
             }
             base.Dispose(disposing);
         }
-
         private void BuildItemPools()
         {
             int[] manualBanned = {
@@ -196,7 +195,7 @@ namespace EnhancedFishingPlugin
 
                 if (string.IsNullOrEmpty(sample.Name) || sample.type <= 0) continue;
 
-                // Ban Boss Bags, Trophies, Relics (Gold Statues), & Master/Expert exclusive drops
+                // Ban Boss Bags, Trophies, Relics, & Master/Expert exclusive drops
                 if (ItemID.Sets.BossBag[i] || sample.rare == -13 || sample.Name.Contains("Trophy") ||
                     sample.Name.Contains("Relic") || sample.Name.Contains("Treasure Bag"))
                 {
@@ -206,21 +205,38 @@ namespace EnhancedFishingPlugin
 
                 if (GlobalBannedItems.Contains(i)) continue;
 
-                // Rarity >= 4 (LightRed) menandakan item fase Hardmode
                 if (sample.rare >= 4 || IsHardmodeMaterial(i))
                 {
                     HardmodeItems.Add(i);
                 }
 
-                if (sample.rare < 4 && !IsBiomeExclusive(i) &&
-                    !DungeonPostPlanteraLoot.Contains(i) && !TempleLoot.Contains(i))
+                // Filter ketat SurfaceGeneralPool:
+                // 1. Bukan item Hardmode (rare < 4 & bukan HardmodeMaterial seperti Vial of Venom)
+                // 2. Bukan item eksklusif bioma, Dungeon, Temple, atau Underworld
+                // 3. Bukan furnitur/dekorasi/lampu/pintu (tileFrameImportant)
+                if (sample.rare < 4 && !HardmodeItems.Contains(i) && !IsBiomeExclusive(i) &&
+                    !DungeonPostPlanteraLoot.Contains(i) && !TempleLoot.Contains(i) &&
+                    !IsDungeonOrLateProgressionItem(sample.Name))
                 {
+                    if (sample.createTile >= 0 && Main.tileFrameImportant[sample.createTile])
+                        continue;
+
                     SurfaceGeneralPool.Add(i);
                 }
             }
 
             SurfaceGeneralPool.Add(ItemID.DemoniteOre);
             SurfaceGeneralPool.Add(ItemID.CrimtaneOre);
+            SurfaceGeneralPool.Add(ItemID.Granite);
+            SurfaceGeneralPool.Add(ItemID.Marble);
+        }
+
+        private bool IsDungeonOrLateProgressionItem(string name)
+        {
+            return name.Contains("Dungeon") || name.Contains("Lihzahrd") ||
+                   name.Contains("Obsidian") || name.Contains("Hellstone") ||
+                   name.Contains("Venom") || name.Contains("Chlorophyte") ||
+                   name.Contains("Spectre") || name.Contains("Shroomite");
         }
 
         private bool IsHardmodeMaterial(int id)
@@ -231,8 +247,9 @@ namespace EnhancedFishingPlugin
                    id == ItemID.PixieDust || id == ItemID.UnicornHorn || id == ItemID.CrystalShard ||
                    id == ItemID.CursedFlame || id == ItemID.Ichor || id == ItemID.TruffleWorm ||
                    id == ItemID.MushroomSpear || id == ItemID.Hammush || id == ItemID.QueenSlimeCrystal ||
-                   id == ItemID.EmpressButterfly || HallowLoot.Contains(id) ||
-                   DungeonPostPlanteraLoot.Contains(id) || TempleLoot.Contains(id);
+                   id == ItemID.EmpressButterfly || id == ItemID.VialofVenom ||
+                   id == ItemID.HerculesBeetle || id == ItemID.PygmyNecklace ||
+                   HallowLoot.Contains(id) || DungeonPostPlanteraLoot.Contains(id) || TempleLoot.Contains(id);
         }
 
         private bool IsBiomeExclusive(int id)
@@ -241,7 +258,41 @@ namespace EnhancedFishingPlugin
                    DesertLoot.Contains(id) || SnowLoot.Contains(id) || CorruptLoot.Contains(id) ||
                    CrimsonLoot.Contains(id) || HallowLoot.Contains(id) || SkyAndAzureLoot.Contains(id) ||
                    DungeonPrePlanteraLoot.Contains(id) || ShadowChestLoot.Contains(id) ||
-                   TempleLoot.Contains(id);
+                   TempleLoot.Contains(id) || UnderworldLoot.Contains(id);
+        }
+
+        private TSPlayer FindFisherFromBobber(Vector2 itemPos)
+        {
+            for (int p = 0; p < Main.maxProjectiles; p++)
+            {
+                Projectile proj = Main.projectile[p];
+                if (proj != null && proj.active && proj.bobber)
+                {
+                    if (Vector2.Distance(proj.Center, itemPos) < 90f)
+                    {
+                        int owner = proj.owner;
+                        if (owner >= 0 && owner < TShock.Players.Length)
+                        {
+                            TSPlayer tsPlayer = TShock.Players[owner];
+                            if (tsPlayer != null && tsPlayer.Active && tsPlayer.TPlayer.HeldItem.fishingPole > 0)
+                            {
+                                return tsPlayer;
+                            }
+                        }
+                    }
+                }
+            }
+            return null;
+        }
+
+        private bool IsPureSolidBlock(Item sample)
+        {
+            int tileId = sample.createTile;
+            if (tileId < 0 || tileId >= Main.tileSolid.Length) return false;
+
+            return Main.tileSolid[tileId] &&
+                   !Main.tileSolidTop[tileId] &&
+                   !Main.tileFrameImportant[tileId];
         }
 
         private void CheckNewFishingItems()
@@ -257,11 +308,11 @@ namespace EnhancedFishingPlugin
 
                 if (processedItemIndices.Contains(i) || wItem.beingGrabbed) continue;
 
-                if (wItem.timeSinceItemSpawned <= 2)
+                if (wItem.timeSinceItemSpawned <= 3)
                 {
                     processedItemIndices.Add(i);
 
-                    TSPlayer fisher = FindNearestFishingPlayer(wItem.position);
+                    TSPlayer fisher = FindFisherFromBobber(wItem.Center);
                     if (fisher == null) continue;
 
                     int originalType = wItem.type;
@@ -287,13 +338,8 @@ namespace EnhancedFishingPlugin
                         Item sample = new Item();
                         sample.SetDefaults(newItemID);
 
-                        int dropAmount = 1;
-                        if (sample.createTile >= 0 && sample.maxStack > 1 && !IsFurnitureOrTrap(newItemID))
-                        {
-                            dropAmount = 10;
-                        }
+                        int dropAmount = IsPureSolidBlock(sample) ? 10 : 1;
 
-                        // WorldItem tidak punya SetDefaults: hapus item lama, spawn item baru di posisi yang sama
                         Vector2 dropPos = wItem.position;
                         Vector2 dropVel = wItem.velocity;
 
@@ -318,7 +364,6 @@ namespace EnhancedFishingPlugin
             }
         }
 
-        // Hapus item dunia lewat reflection supaya tidak tergantung versi API (WorldItem.active read-only)
         private bool RemoveWorldItem(WorldItem w)
         {
             try
@@ -343,30 +388,6 @@ namespace EnhancedFishingPlugin
                 TShock.Log.ConsoleError("[EnhancedFishing] Gagal hapus item: " + ex.Message);
             }
             return false;
-        }
-
-        private bool IsFurnitureOrTrap(int id)
-        {
-            return id == ItemID.GoldChest || id == ItemID.LihzahrdChest || id == ItemID.MushroomChest ||
-                   id == ItemID.AlchemyTable || id == ItemID.BewitchingTable || id == ItemID.Extractinator ||
-                   id == ItemID.SkyMill || id == ItemID.LihzahrdFurnace || id == ItemID.CatBast ||
-                   id == ItemID.SuperDartTrap || id == ItemID.FlameTrap || id == ItemID.SpikyBallTrap ||
-                   id == ItemID.SpearTrap;
-        }
-
-        private TSPlayer FindNearestFishingPlayer(Vector2 pos)
-        {
-            foreach (TSPlayer player in TShock.Players)
-            {
-                if (player != null && player.Active && player.TPlayer.HeldItem.fishingPole > 0)
-                {
-                    if (Vector2.Distance(player.TPlayer.Center, pos) < 800f)
-                    {
-                        return player;
-                    }
-                }
-            }
-            return null;
         }
 
         private bool IsCrate(int itemID)
@@ -462,15 +483,19 @@ namespace EnhancedFishingPlugin
 
             int roll = Rand.Next(100);
 
-            if (roll < 15)
+            // Peluang Underworld dari Surface: 3% sebelum Evil Boss kalah, naik jadi 15% setelah Evil Boss kalah
+            int underworldChance = NPC.downedBoss2 ? 15 : 3;
+            if (roll < underworldChance)
             {
                 if (NPC.downedBoss3 && Rand.Next(100) < 10) return ItemID.Hellforge;
                 return GetValidItemFromPool(UnderworldLoot);
             }
 
+            // 10% Peluang isi Shadow Chest setelah Skeletron kalah
             if (roll >= 15 && roll < 25 && NPC.downedBoss3)
                 return GetValidItemFromPool(ShadowChestLoot);
 
+            // 3% Peluang langsung memancing Hellforge setelah Skeletron kalah
             if (roll >= 25 && roll < 28 && NPC.downedBoss3)
                 return ItemID.Hellforge;
 
@@ -506,7 +531,6 @@ namespace EnhancedFishingPlugin
                     if (tile != null && tile.active())
                     {
                         ushort type = tile.type;
-                        // 41 = Blue, 43 = Green, 44 = Pink, 677/678/679 = Ancient Dungeon Bricks
                         if (type == 41 || type == 43 || type == 44 || type == 677 || type == 678 || type == 679)
                         {
                             count++;
