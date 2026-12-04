@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.DataStructures;
 using Terraria.ID;
 using TerrariaApi.Server;
 using TShockAPI;
@@ -14,15 +13,16 @@ namespace EnhancedFishingPlugin
     {
         public override string Name => "EnhancedFishing";
         public override string Author => "CustomSkyblock";
-        public override Version Version => new Version(1, 7, 0);
+        public override Version Version => new Version(1, 8, 0);
         public override string Description => "Ultimate Skyblock Fishing Progression + Auto Town NPCs";
 
         private static readonly Random Rand = new Random();
         private int npcCheckTimer = 0;
 
-        // Blacklist & Kategori Item
+        // Blacklist, Tracking Item & Kategori Loot
         private readonly HashSet<int> GlobalBannedItems = new HashSet<int>();
         private readonly HashSet<int> HardmodeItems = new HashSet<int>();
+        private readonly HashSet<int> processedItemIndices = new HashSet<int>();
 
         private readonly List<int> MushroomLoot = new List<int>
         {
@@ -145,7 +145,6 @@ namespace EnhancedFishingPlugin
         public override void Initialize()
         {
             BuildItemPools();
-            On.Terraria.Item.NewItem += OnNewItem;
             ServerApi.Hooks.GameUpdate.Register(this, OnGameUpdate);
         }
 
@@ -153,7 +152,6 @@ namespace EnhancedFishingPlugin
         {
             if (disposing)
             {
-                On.Terraria.Item.NewItem -= OnNewItem;
                 ServerApi.Hooks.GameUpdate.Deregister(this, OnGameUpdate);
             }
             base.Dispose(disposing);
@@ -225,46 +223,65 @@ namespace EnhancedFishingPlugin
                    TempleLoot.Contains(id);
         }
 
-        private int OnNewItem(On.Terraria.Item.orig_NewItem orig, IEntitySource source, int X, int Y, int Width, int Height, int Type, int Stack, bool noBroadcast, int pfix, bool noGrabDelay, bool reverseLookup)
+        private void CheckNewFishingItems()
         {
-            Vector2 pos = new Vector2(X, Y);
-            TSPlayer fisher = FindNearestFishingPlayer(pos);
-
-            if (fisher != null)
+            for (int i = 0; i < Main.maxItems; i++)
             {
-                if (IsCrate(Type))
+                Item item = Main.item[i];
+                if (item == null || !item.active || item.type <= 0)
                 {
-                    ProcessCrateRewards(fisher, Type);
-                    return orig(source, X, Y, Width, Height, Type, Stack, noBroadcast, pfix, noGrabDelay, reverseLookup);
+                    processedItemIndices.Remove(i);
+                    continue;
                 }
 
-                int newItemID = RollEnhancedLoot(fisher);
-                if (newItemID > 0)
+                if (processedItemIndices.Contains(i) || item.beingGrabbed) continue;
+
+                if (item.timeSinceItemSpawned <= 2)
                 {
-                    if (GlobalBannedItems.Contains(newItemID) && newItemID != ItemID.Hellforge)
-                    {
-                        newItemID = ItemID.Bass;
-                    }
-                    if (!Main.hardMode && HardmodeItems.Contains(newItemID))
-                    {
-                        newItemID = ItemID.WoodenCrate;
-                    }
+                    processedItemIndices.Add(i);
 
-                    Item sample = new Item();
-                    sample.SetDefaults(newItemID);
+                    TSPlayer fisher = FindNearestFishingPlayer(item.position);
+                    if (fisher == null) continue;
 
-                    int dropAmount = 1;
-                    if (sample.createTile >= 0 && sample.maxStack > 1 && !IsFurnitureOrTrap(newItemID))
+                    int originalType = item.type;
+
+                    if (IsCrate(originalType))
                     {
-                        dropAmount = 10;
+                        ProcessCrateRewards(fisher, originalType);
+                        continue;
                     }
 
-                    Type = newItemID;
-                    Stack = dropAmount;
+                    int newItemID = RollEnhancedLoot(fisher);
+                    if (newItemID > 0)
+                    {
+                        if (GlobalBannedItems.Contains(newItemID) && newItemID != ItemID.Hellforge)
+                        {
+                            newItemID = ItemID.Bass;
+                        }
+                        if (!Main.hardMode && HardmodeItems.Contains(newItemID))
+                        {
+                            newItemID = ItemID.WoodenCrate;
+                        }
+
+                        Item sample = new Item();
+                        sample.SetDefaults(newItemID);
+
+                        int dropAmount = 1;
+                        if (sample.createTile >= 0 && sample.maxStack > 1 && !IsFurnitureOrTrap(newItemID))
+                        {
+                            dropAmount = 10;
+                        }
+
+                        item.SetDefaults(newItemID);
+                        item.stack = dropAmount;
+                        TSPlayer.All.SendData(PacketTypes.ItemDrop, "", i);
+                    }
+                }
+                else
+                {
+                    processedItemIndices.Add(i);
                 }
             }
-
-            return orig(source, X, Y, Width, Height, Type, Stack, noBroadcast, pfix, noGrabDelay, reverseLookup);
         }
 
         private bool IsFurnitureOrTrap(int id)
@@ -464,6 +481,8 @@ namespace EnhancedFishingPlugin
 
         private void OnGameUpdate(EventArgs args)
         {
+            CheckNewFishingItems();
+
             npcCheckTimer++;
             if (npcCheckTimer < 300) return;
             npcCheckTimer = 0;
