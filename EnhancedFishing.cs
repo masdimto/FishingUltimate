@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.DataStructures;
 using Terraria.ID;
 using TerrariaApi.Server;
 using TShockAPI;
@@ -297,10 +297,10 @@ namespace EnhancedFishingPlugin
                         Vector2 dropPos = wItem.position;
                         Vector2 dropVel = wItem.velocity;
 
-                        wItem.active = false;
+                        if (!RemoveWorldItem(wItem)) continue;
                         TSPlayer.All.SendData(PacketTypes.ItemDrop, "", i);
 
-                        int newIndex = Item.NewItem(new EntitySource_Misc("EnhancedFishing"),
+                        int newIndex = Item.NewItem(NPC.GetBossSpawnSource(0),
                             (int)dropPos.X, (int)dropPos.Y, 16, 16, newItemID, dropAmount, true);
 
                         if (newIndex >= 0 && newIndex < Main.maxItems)
@@ -316,6 +316,33 @@ namespace EnhancedFishingPlugin
                     processedItemIndices.Add(i);
                 }
             }
+        }
+
+        // Hapus item dunia lewat reflection supaya tidak tergantung versi API (WorldItem.active read-only)
+        private bool RemoveWorldItem(WorldItem w)
+        {
+            try
+            {
+                Type t = w.GetType();
+                BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+
+                MethodInfo m = t.GetMethod("TurnToAir", flags, null, Type.EmptyTypes, null);
+                if (m != null) { m.Invoke(w, null); return true; }
+
+                m = t.GetMethod("TurnToAir", flags, null, new[] { typeof(bool) }, null);
+                if (m != null) { m.Invoke(w, new object[] { false }); return true; }
+
+                PropertyInfo prop = t.GetProperty("active", flags);
+                if (prop != null && prop.GetSetMethod(true) != null) { prop.SetValue(w, false); return true; }
+
+                FieldInfo field = t.GetField("active", flags);
+                if (field != null) { field.SetValue(w, false); return true; }
+            }
+            catch (Exception ex)
+            {
+                TShock.Log.ConsoleError("[EnhancedFishing] Gagal hapus item: " + ex.Message);
+            }
+            return false;
         }
 
         private bool IsFurnitureOrTrap(int id)
