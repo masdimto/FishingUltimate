@@ -13,7 +13,7 @@ namespace EnhancedFishingPlugin
     {
         public override string Name => "EnhancedFishing";
         public override string Author => "CustomSkyblock";
-        public override Version Version => new Version(1, 8, 0);
+        public override Version Version => new Version(1, 9, 0);
         public override string Description => "Ultimate Skyblock Fishing Progression + Auto Town NPCs";
 
         private static readonly Random Rand = new Random();
@@ -35,7 +35,7 @@ namespace EnhancedFishingPlugin
         {
             ItemID.Picksaw, ItemID.LihzahrdPowerCell, ItemID.LihzahrdBrick,
             ItemID.LihzahrdBrickWall, ItemID.LihzahrdChest, ItemID.LihzahrdFurnace, ItemID.SolarTablet,
-            ItemID.SolarTabletFragment, ItemID.SuperDartTrap, ItemID.FlameTrap, ItemID.SpikyBallTrap,
+            ItemID.LunarTabletFragment, ItemID.SuperDartTrap, ItemID.FlameTrap, ItemID.SpikyBallTrap,
             ItemID.SpearTrap, ItemID.WoodenSpike, ItemID.LihzahrdDoor, ItemID.LihzahrdChair,
             ItemID.LihzahrdTable, ItemID.LihzahrdWorkBench, ItemID.LihzahrdBed, ItemID.LihzahrdBookcase,
             ItemID.LihzahrdCandelabra, ItemID.LihzahrdCandle, ItemID.LihzahrdChandelier, ItemID.LihzahrdClock,
@@ -49,14 +49,14 @@ namespace EnhancedFishingPlugin
             ItemID.Coral, ItemID.Seashell, ItemID.Starfish, ItemID.SharkFin, ItemID.DivingHelmet,
             ItemID.Flipper, ItemID.WaterWalkingBoots, ItemID.BreathingReed, ItemID.Trident,
             ItemID.BeachBall, ItemID.SandcastleBucket, ItemID.JellyfishNecklace, ItemID.PinkJellyfishJar,
-            ItemID.OceanCrate, ItemID.SeasideCrate, ItemID.PalmWood
+            ItemID.OceanCrate, ItemID.OceanCrateHard, ItemID.PalmWood
         };
 
         private readonly List<int> SkyAndAzureLoot = new List<int>
         {
             ItemID.Starfury, ItemID.ShinyRedBalloon, ItemID.LuckyHorseshoe, ItemID.CelestialMagnet,
             ItemID.SkyMill, ItemID.SunplateBlock, ItemID.Cloud, ItemID.RainCloud, ItemID.Feather,
-            ItemID.HarpyWings, ItemID.CreativeWings, ItemID.SkyCrate, ItemID.AzureCrate
+            ItemID.HarpyWings, ItemID.CreativeWings, ItemID.FloatingIslandFishingCrate, ItemID.FloatingIslandFishingCrateHard
         };
 
         private readonly List<int> UnderworldLoot = new List<int>
@@ -64,7 +64,7 @@ namespace EnhancedFishingPlugin
             ItemID.Hellstone, ItemID.Obsidian, ItemID.AshBlock, ItemID.ObsidianBrick, ItemID.ObsidianBrickWall,
             ItemID.HellstoneBrick, ItemID.HellstoneBrickWall, ItemID.Fireblossom, ItemID.FireblossomSeeds,
             ItemID.MagmaStone, ItemID.ObsidianRose, ItemID.DemonScythe, ItemID.Cascade, ItemID.HelFire,
-            ItemID.LavaCharm, ItemID.HellCrate, ItemID.ObsidianLockbox
+            ItemID.LavaCharm, ItemID.LavaCrate, ItemID.LavaCrateHard, ItemID.ObsidianLockbox
         };
 
         private readonly List<int> ShadowChestLoot = new List<int>
@@ -78,7 +78,7 @@ namespace EnhancedFishingPlugin
             ItemID.MudBlock, ItemID.JungleGrassSeeds, ItemID.JungleSpores, ItemID.Stinger, ItemID.Vine,
             ItemID.FeralClaws, ItemID.AnkletoftheWind, ItemID.StaffofRegrowth, ItemID.Boomstick,
             ItemID.FiberglassFishingPole, ItemID.Bezoar, ItemID.Moonglow, ItemID.MoonglowSeeds,
-            ItemID.RichMahogany, ItemID.JungleCrate, ItemID.BrambleCrate
+            ItemID.RichMahogany, ItemID.JungleFishingCrate, ItemID.JungleFishingCrateHard
         };
 
         private readonly List<int> DesertLoot = new List<int>
@@ -87,7 +87,7 @@ namespace EnhancedFishingPlugin
             ItemID.AntlionMandible, ItemID.SandstorminaBottle, ItemID.FlyingCarpet, ItemID.PharaohsMask,
             ItemID.PharaohsRobe, ItemID.MagicConch, ItemID.MysticCoilSnake, ItemID.AncientChisel,
             ItemID.ThunderSpear, ItemID.ThunderStaff, ItemID.Waterleaf, ItemID.WaterleafSeeds,
-            ItemID.OasisCrate, ItemID.MirageCrate, ItemID.BastStatue
+            ItemID.OasisCrate, ItemID.OasisCrateHard, ItemID.CatBast
         };
 
         private readonly List<int> SnowLoot = new List<int>
@@ -95,7 +95,7 @@ namespace EnhancedFishingPlugin
             ItemID.SnowBlock, ItemID.IceBlock, ItemID.SlushBlock, ItemID.BorealWood, ItemID.Shiverthorn,
             ItemID.ShiverthornSeeds, ItemID.IceBoomerang, ItemID.IceBlade, ItemID.IceSkates,
             ItemID.BlizzardinaBottle, ItemID.FlurryBoots, ItemID.Extractinator, ItemID.Fish,
-            ItemID.FrozenCrate, ItemID.BorealCrate
+            ItemID.FrozenCrate, ItemID.FrozenCrateHard
         };
 
         private readonly List<int> CorruptLoot = new List<int>
@@ -103,7 +103,7 @@ namespace EnhancedFishingPlugin
             ItemID.EbonstoneBlock, ItemID.EbonsandBlock, ItemID.Ebonwood, ItemID.RottenChunk,
             ItemID.VileMushroom, ItemID.WormTooth, ItemID.Deathweed, ItemID.DeathweedSeeds,
             ItemID.DemoniteOre, ItemID.BallOHurt, ItemID.BandofStarpower, ItemID.Musket,
-            ItemID.ShadowOrb, ItemID.Vilethorn, ItemID.CorruptFishingCrate, ItemID.DefiledCrate
+            ItemID.ShadowOrb, ItemID.Vilethorn, ItemID.CorruptFishingCrate, ItemID.CorruptFishingCrateHard
         };
 
         private readonly List<int> CrimsonLoot = new List<int>
@@ -111,14 +111,14 @@ namespace EnhancedFishingPlugin
             ItemID.CrimstoneBlock, ItemID.CrimsandBlock, ItemID.Shadewood, ItemID.Vertebrae,
             ItemID.ViciousMushroom, ItemID.Deathweed, ItemID.DeathweedSeeds, ItemID.CrimtaneOre,
             ItemID.TheRottedFork, ItemID.PanicNecklace, ItemID.TheUndertaker, ItemID.CrimsonHeart,
-            ItemID.CrimsonRod, ItemID.CrimsonFishingCrate, ItemID.HematicCrate
+            ItemID.CrimsonRod, ItemID.CrimsonFishingCrate, ItemID.CrimsonFishingCrateHard
         };
 
         private readonly List<int> HallowLoot = new List<int>
         {
             ItemID.PearlstoneBlock, ItemID.PearlsandBlock, ItemID.Pearlwood, ItemID.PixieDust,
             ItemID.UnicornHorn, ItemID.CrystalShard, ItemID.SoulofLight, ItemID.BlessedApple,
-            ItemID.RodofDiscord, ItemID.HallowedFishingCrate, ItemID.DivineCrate,
+            ItemID.RodofDiscord, ItemID.HallowedFishingCrate, ItemID.HallowedFishingCrateHard,
             ItemID.QueenSlimeCrystal
         };
 
@@ -127,7 +127,7 @@ namespace EnhancedFishingPlugin
             ItemID.Bone, ItemID.GoldenKey, ItemID.GoldChest, ItemID.Muramasa, ItemID.CobaltShield,
             ItemID.AquaScepter, ItemID.BlueMoon, ItemID.MagicMissile, ItemID.Valor, ItemID.Handgun,
             ItemID.ShadowKey, ItemID.Nazar, ItemID.TallyCounter, ItemID.BoneWand, ItemID.WaterBolt,
-            ItemID.AlchemyTable, ItemID.BewitchingTable, ItemID.DungeonFishingCrate, ItemID.StockadeCrate
+            ItemID.AlchemyTable, ItemID.BewitchingTable, ItemID.DungeonFishingCrate, ItemID.DungeonFishingCrateHard
         };
 
         private readonly List<int> DungeonPostPlanteraLoot = new List<int>
@@ -177,7 +177,8 @@ namespace EnhancedFishingPlugin
 
                 if (string.IsNullOrEmpty(sample.Name) || sample.type <= 0) continue;
 
-                if (ItemID.Sets.BossBag[i] || sample.master || sample.Name.Contains("Trophy") ||
+                // Ban Boss Bags, Trophies, Relics (Gold Statues), & Master/Expert exclusive drops
+                if (ItemID.Sets.BossBag[i] || sample.rare == -13 || sample.Name.Contains("Trophy") ||
                     sample.Name.Contains("Relic") || sample.Name.Contains("Treasure Bag"))
                 {
                     GlobalBannedItems.Add(i);
@@ -186,12 +187,13 @@ namespace EnhancedFishingPlugin
 
                 if (GlobalBannedItems.Contains(i)) continue;
 
-                if (sample.rare >= ItemRarityID.LightRed || IsHardmodeMaterial(i))
+                // Rarity >= 4 (LightRed) menandakan item fase Hardmode
+                if (sample.rare >= 4 || IsHardmodeMaterial(i))
                 {
                     HardmodeItems.Add(i);
                 }
 
-                if (sample.rare < ItemRarityID.LightRed && !IsBiomeExclusive(i) &&
+                if (sample.rare < 4 && !IsBiomeExclusive(i) &&
                     !DungeonPostPlanteraLoot.Contains(i) && !TempleLoot.Contains(i))
                 {
                     SurfaceGeneralPool.Add(i);
@@ -227,23 +229,23 @@ namespace EnhancedFishingPlugin
         {
             for (int i = 0; i < Main.maxItems; i++)
             {
-                Item item = Main.item[i];
-                if (item == null || !item.active || item.type <= 0)
+                WorldItem wItem = Main.item[i];
+                if (wItem == null || !wItem.active || wItem.type <= 0)
                 {
                     processedItemIndices.Remove(i);
                     continue;
                 }
 
-                if (processedItemIndices.Contains(i) || item.beingGrabbed) continue;
+                if (processedItemIndices.Contains(i) || wItem.beingGrabbed) continue;
 
-                if (item.timeSinceItemSpawned <= 2)
+                if (wItem.timeSinceItemSpawned <= 2)
                 {
                     processedItemIndices.Add(i);
 
-                    TSPlayer fisher = FindNearestFishingPlayer(item.position);
+                    TSPlayer fisher = FindNearestFishingPlayer(wItem.position);
                     if (fisher == null) continue;
 
-                    int originalType = item.type;
+                    int originalType = wItem.type;
 
                     if (IsCrate(originalType))
                     {
@@ -272,8 +274,8 @@ namespace EnhancedFishingPlugin
                             dropAmount = 10;
                         }
 
-                        item.SetDefaults(newItemID);
-                        item.stack = dropAmount;
+                        wItem.SetDefaults(newItemID);
+                        wItem.stack = dropAmount;
                         TSPlayer.All.SendData(PacketTypes.ItemDrop, "", i);
                     }
                 }
@@ -288,7 +290,7 @@ namespace EnhancedFishingPlugin
         {
             return id == ItemID.GoldChest || id == ItemID.LihzahrdChest || id == ItemID.MushroomChest ||
                    id == ItemID.AlchemyTable || id == ItemID.BewitchingTable || id == ItemID.Extractinator ||
-                   id == ItemID.SkyMill || id == ItemID.LihzahrdFurnace || id == ItemID.BastStatue ||
+                   id == ItemID.SkyMill || id == ItemID.LihzahrdFurnace || id == ItemID.CatBast ||
                    id == ItemID.SuperDartTrap || id == ItemID.FlameTrap || id == ItemID.SpikyBallTrap ||
                    id == ItemID.SpearTrap;
         }
@@ -445,8 +447,8 @@ namespace EnhancedFishingPlugin
                     if (tile != null && tile.active())
                     {
                         ushort type = tile.type;
-                        if (type == TileID.BlueDungeonBrick || type == TileID.GreenDungeonBrick || type == TileID.PinkDungeonBrick ||
-                            type == TileID.AncientBlueDungeonBrick || type == TileID.AncientGreenDungeonBrick || type == TileID.AncientPinkDungeonBrick)
+                        // 41 = Blue, 43 = Green, 44 = Pink, 677/678/679 = Ancient Dungeon Bricks
+                        if (type == 41 || type == 43 || type == 44 || type == 677 || type == 678 || type == 679)
                         {
                             count++;
                             if (count >= 150) return count;
@@ -552,7 +554,7 @@ namespace EnhancedFishingPlugin
             {
                 if (p != null && p.Active && p.TPlayer.ZoneDesert) return true;
             }
-            return WorldGen.SandTiles >= 1000;
+            return Main.SceneMetrics.SandTileCount >= 1000;
         }
     }
 }
