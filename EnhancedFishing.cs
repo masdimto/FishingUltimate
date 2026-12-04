@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.ID;
 using TerrariaApi.Server;
 using TShockAPI;
@@ -292,9 +293,22 @@ namespace EnhancedFishingPlugin
                             dropAmount = 10;
                         }
 
-                        wItem.SetDefaults(newItemID);
-                        wItem.stack = dropAmount;
+                        // WorldItem tidak punya SetDefaults: hapus item lama, spawn item baru di posisi yang sama
+                        Vector2 dropPos = wItem.position;
+                        Vector2 dropVel = wItem.velocity;
+
+                        wItem.active = false;
                         TSPlayer.All.SendData(PacketTypes.ItemDrop, "", i);
+
+                        int newIndex = Item.NewItem(new EntitySource_Misc("EnhancedFishing"),
+                            (int)dropPos.X, (int)dropPos.Y, 16, 16, newItemID, dropAmount, true);
+
+                        if (newIndex >= 0 && newIndex < Main.maxItems)
+                        {
+                            Main.item[newIndex].velocity = dropVel;
+                            processedItemIndices.Add(newIndex);
+                            TSPlayer.All.SendData(PacketTypes.ItemDrop, "", newIndex);
+                        }
                     }
                 }
                 else
