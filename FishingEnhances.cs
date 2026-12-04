@@ -274,7 +274,7 @@ namespace EnhancedFishingPlugin
                             dropAmount = 10;
                         }
 
-                        wItem.SetDefaults(newItemID);
+                        wItem.inner.SetDefaults(newItemID);
                         wItem.stack = dropAmount;
                         TSPlayer.All.SendData(PacketTypes.ItemDrop, "", i);
                     }
