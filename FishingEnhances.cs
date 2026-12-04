@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.ID;
 using TerrariaApi.Server;
 using TShockAPI;
@@ -13,7 +14,7 @@ namespace EnhancedFishingPlugin
     {
         public override string Name => "EnhancedFishing";
         public override string Author => "CustomSkyblock";
-        public override Version Version => new Version(1, 6, 0);
+        public override Version Version => new Version(1, 7, 0);
         public override string Description => "Ultimate Skyblock Fishing Progression + Auto Town NPCs";
 
         private static readonly Random Rand = new Random();
@@ -144,7 +145,7 @@ namespace EnhancedFishingPlugin
         public override void Initialize()
         {
             BuildItemPools();
-            ServerApi.Hooks.ItemDrop.Register(this, OnItemDrop);
+            On.Terraria.Item.NewItem += OnNewItem;
             ServerApi.Hooks.GameUpdate.Register(this, OnGameUpdate);
         }
 
@@ -152,15 +153,13 @@ namespace EnhancedFishingPlugin
         {
             if (disposing)
             {
-                ServerApi.Hooks.ItemDrop.Deregister(this, OnItemDrop);
+                On.Terraria.Item.NewItem -= OnNewItem;
                 ServerApi.Hooks.GameUpdate.Deregister(this, OnGameUpdate);
             }
             base.Dispose(disposing);
         }
-
         private void BuildItemPools()
         {
-            // Ban Altar (hanya via Golden Crate), Hellforge (Post-Skeletron), Boss Summons umum, & Master Drops
             int[] manualBanned = {
                 ItemID.DemonAltar, ItemID.CrimsonAltar, ItemID.LihzahrdAltar, ItemID.Hellforge,
                 ItemID.SuspiciousLookingEye, ItemID.WormFood, ItemID.BloodySpine, ItemID.Abeemination,
@@ -180,7 +179,6 @@ namespace EnhancedFishingPlugin
 
                 if (string.IsNullOrEmpty(sample.Name) || sample.type <= 0) continue;
 
-                // Otomatis Ban Boss Bags, Trophies, Master Mode Relics (Gold Statues), & Master Drops
                 if (ItemID.Sets.BossBag[i] || sample.master || sample.Name.Contains("Trophy") ||
                     sample.Name.Contains("Relic") || sample.Name.Contains("Treasure Bag"))
                 {
@@ -190,13 +188,11 @@ namespace EnhancedFishingPlugin
 
                 if (GlobalBannedItems.Contains(i)) continue;
 
-                // Tandai Item Hardmode
                 if (sample.rare >= ItemRarityID.LightRed || IsHardmodeMaterial(i))
                 {
                     HardmodeItems.Add(i);
                 }
 
-                // Masukkan ke Surface General Pool jika bukan item eksklusif bioma/dungeon/temple/hardmode
                 if (sample.rare < ItemRarityID.LightRed && !IsBiomeExclusive(i) &&
                     !DungeonPostPlanteraLoot.Contains(i) && !TempleLoot.Contains(i))
                 {
@@ -204,7 +200,6 @@ namespace EnhancedFishingPlugin
                 }
             }
 
-            // Pastikan Evil Ore bisa dipancing di Surface biasa
             SurfaceGeneralPool.Add(ItemID.DemoniteOre);
             SurfaceGeneralPool.Add(ItemID.CrimtaneOre);
         }
@@ -230,48 +225,46 @@ namespace EnhancedFishingPlugin
                    TempleLoot.Contains(id);
         }
 
-        private void OnItemDrop(ItemDropEventArgs args)
+        private int OnNewItem(On.Terraria.Item.orig_NewItem orig, IEntitySource source, int X, int Y, int Width, int Height, int Type, int Stack, bool noBroadcast, int pfix, bool noGrabDelay, bool reverseLookup)
         {
-            if (args.Handled) return;
+            Vector2 pos = new Vector2(X, Y);
+            TSPlayer fisher = FindNearestFishingPlayer(pos);
 
-            TSPlayer fisher = FindNearestFishingPlayer(args.Position);
-            if (fisher == null) return;
-
-            int originalType = args.Type;
-
-            // 1. Proses Bonus Crate (Dungeon Bricks, Temple Bricks, Altar, Hellforge, Temple Altar)
-            if (IsCrate(originalType))
+            if (fisher != null)
             {
-                ProcessCrateRewards(fisher, originalType);
-                return;
+                if (IsCrate(Type))
+                {
+                    ProcessCrateRewards(fisher, Type);
+                    return orig(source, X, Y, Width, Height, Type, Stack, noBroadcast, pfix, noGrabDelay, reverseLookup);
+                }
+
+                int newItemID = RollEnhancedLoot(fisher);
+                if (newItemID > 0)
+                {
+                    if (GlobalBannedItems.Contains(newItemID) && newItemID != ItemID.Hellforge)
+                    {
+                        newItemID = ItemID.Bass;
+                    }
+                    if (!Main.hardMode && HardmodeItems.Contains(newItemID))
+                    {
+                        newItemID = ItemID.WoodenCrate;
+                    }
+
+                    Item sample = new Item();
+                    sample.SetDefaults(newItemID);
+
+                    int dropAmount = 1;
+                    if (sample.createTile >= 0 && sample.maxStack > 1 && !IsFurnitureOrTrap(newItemID))
+                    {
+                        dropAmount = 10;
+                    }
+
+                    Type = newItemID;
+                    Stack = dropAmount;
+                }
             }
 
-            // 2. Roll Enhanced Fishing Loot
-            int newItemID = RollEnhancedLoot(fisher);
-            if (newItemID > 0)
-            {
-                if (GlobalBannedItems.Contains(newItemID) && newItemID != ItemID.Hellforge)
-                {
-                    newItemID = ItemID.Bass;
-                }
-                if (!Main.hardMode && HardmodeItems.Contains(newItemID))
-                {
-                    newItemID = ItemID.WoodenCrate;
-                }
-
-                // Cek apakah item tersebut adalah blok bangunan biasa (dapat 10)
-                Item sample = new Item();
-                sample.SetDefaults(newItemID);
-
-                int dropAmount = 1;
-                if (sample.createTile >= 0 && sample.maxStack > 1 && !IsFurnitureOrTrap(newItemID))
-                {
-                    dropAmount = 10;
-                }
-
-                args.Type = newItemID;
-                args.Stack = dropAmount;
-            }
+            return orig(source, X, Y, Width, Height, Type, Stack, noBroadcast, pfix, noGrabDelay, reverseLookup);
         }
 
         private bool IsFurnitureOrTrap(int id)
@@ -318,7 +311,6 @@ namespace EnhancedFishingPlugin
                 isGolden = true;
             }
 
-            // A. Pre-Hardmode Dungeon Bricks (Setelah Evil Boss kalah, berhenti saat Hardmode)
             if (!Main.hardMode && NPC.downedBoss2 && amount > 0)
             {
                 int[] brickTypes = { ItemID.BlueBrick, ItemID.GreenBrick, ItemID.PinkBrick };
@@ -327,14 +319,12 @@ namespace EnhancedFishingPlugin
                 player.SendInfoMessage($"[Skyblock Crate] +{amount} Dungeon Bricks!");
             }
 
-            // B. Post-Plantera Temple Bricks (Lihzahrd Brick dengan nominal sama: 50/250/400)
             if (NPC.downedPlantBoss && amount > 0)
             {
                 player.GiveItem(ItemID.LihzahrdBrick, amount);
                 player.SendInfoMessage($"[Skyblock Crate] +{amount} Lihzahrd Bricks!");
             }
 
-            // C. Golden Crate Pre-Hardmode Khusus: Demon/Crimson Altar (Post-EoC) & Hellforge (Post-Skeletron)
             if (isGolden && !Main.hardMode)
             {
                 if (NPC.downedBoss1 && Rand.Next(100) < 35)
@@ -351,7 +341,6 @@ namespace EnhancedFishingPlugin
                 }
             }
 
-            // D. Golden Crate Post-Plantera Khusus: Lihzahrd Altar (untuk summon Golem)
             if (isGolden && NPC.downedPlantBoss)
             {
                 if (Rand.Next(100) < 35)
@@ -366,82 +355,47 @@ namespace EnhancedFishingPlugin
         {
             Player p = tsPlayer.TPlayer;
 
-            // PRIORITAS 1A: Post-Plantera & Minimal 150 Temple Block (Lihzahrd Brick)
             if (NPC.downedPlantBoss && CountNearbyTempleBlocks(p) >= 150)
-            {
                 return GetValidItemFromPool(TempleLoot);
-            }
 
-            // PRIORITAS 1B: Minimal 150 Dungeon Block di sekitar pemain
             if (CountNearbyDungeonBlocks(p) >= 150)
             {
                 List<int> dungeonPool = new List<int>(DungeonPrePlanteraLoot);
-                if (NPC.downedPlantBoss)
-                {
-                    dungeonPool.AddRange(DungeonPostPlanteraLoot);
-                }
+                if (NPC.downedPlantBoss) dungeonPool.AddRange(DungeonPostPlanteraLoot);
                 return GetValidItemFromPool(dungeonPool);
             }
 
-            // PRIORITAS 2: Bioma Spesifik (Strict Mode + Underground/Cavern di Surface)
-            if (p.ZoneGlowshroom)
-                return GetValidItemFromPool(MushroomLoot);
-
-            if (p.ZoneSkyHeight)
-                return GetValidItemFromPool(SkyAndAzureLoot);
+            if (p.ZoneGlowshroom) return GetValidItemFromPool(MushroomLoot);
+            if (p.ZoneSkyHeight) return GetValidItemFromPool(SkyAndAzureLoot);
 
             if (p.ZoneHallow && Main.hardMode)
             {
                 List<int> currentHallowPool = new List<int>(HallowLoot);
-                if (NPC.downedPlantBoss)
-                {
-                    currentHallowPool.Add(ItemID.EmpressButterfly);
-                }
+                if (NPC.downedPlantBoss) currentHallowPool.Add(ItemID.EmpressButterfly);
                 return GetValidItemFromPool(currentHallowPool);
             }
 
-            if (p.ZoneJungle)
-                return GetValidItemFromPool(JungleLoot);
+            if (p.ZoneJungle) return GetValidItemFromPool(JungleLoot);
+            if (p.ZoneDesert) return GetValidItemFromPool(DesertLoot);
+            if (p.ZoneSnow) return GetValidItemFromPool(SnowLoot);
+            if (p.ZoneCorrupt) return GetValidItemFromPool(CorruptLoot);
+            if (p.ZoneCrimson) return GetValidItemFromPool(CrimsonLoot);
+            if (p.ZoneBeach) return GetValidItemFromPool(OceanLoot);
 
-            if (p.ZoneDesert)
-                return GetValidItemFromPool(DesertLoot);
-
-            if (p.ZoneSnow)
-                return GetValidItemFromPool(SnowLoot);
-
-            if (p.ZoneCorrupt)
-                return GetValidItemFromPool(CorruptLoot);
-
-            if (p.ZoneCrimson)
-                return GetValidItemFromPool(CrimsonLoot);
-
-            if (p.ZoneBeach)
-                return GetValidItemFromPool(OceanLoot);
-
-            // PRIORITAS 3: Surface Biasa (Purity)
             int roll = Rand.Next(100);
 
-            // 15% Peluang item Underworld dari Surface biasa
             if (roll < 15)
             {
                 if (NPC.downedBoss3 && Rand.Next(100) < 10) return ItemID.Hellforge;
                 return GetValidItemFromPool(UnderworldLoot);
             }
 
-            // 10% Peluang isi Shadow Chest setelah Skeletron kalah
             if (roll >= 15 && roll < 25 && NPC.downedBoss3)
-            {
                 return GetValidItemFromPool(ShadowChestLoot);
-            }
 
-            // 3% Peluang langsung memancing Hellforge di Surface setelah Skeletron kalah
             if (roll >= 25 && roll < 28 && NPC.downedBoss3)
-            {
                 return ItemID.Hellforge;
-                return ItemID.Hellforge;
-            }
 
-            // Sisanya: Super Random Surface General Pool
             return GetValidItemFromPool(SurfaceGeneralPool);
         }
 
